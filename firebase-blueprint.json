@@ -1,0 +1,253 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated operator profile stored per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name from Google Auth or profile edit."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address (PII - strictly owner-only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional avatar URL from Google Auth."
+        },
+        "preferredSolution": {
+          "type": "string",
+          "enum": ["startup", "growing", "enterprise"],
+          "description": "Preferred CloudKitchens growth tier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedCity": {
+      "title": "SavedCity",
+      "description": "A delivery market city bookmarked by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "cityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Slugified identifier for the city."
+        },
+        "cityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name of the saved city."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the city was saved."
+        }
+      },
+      "required": ["ownerId", "cityId", "cityName", "createdAt"]
+    },
+    "KitchenInquiry": {
+      "title": "KitchenInquiry",
+      "description": "A kitchen launch or tour request submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "brandName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Restaurant or virtual brand name."
+        },
+        "cityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Requested delivery market city."
+        },
+        "solutionTier": {
+          "type": "string",
+          "enum": ["startup", "growing", "enterprise"],
+          "description": "Selected growth stage."
+        },
+        "launchTimeline": {
+          "type": "string",
+          "enum": ["asap", "1_3_months", "3_6_months", "exploring"],
+          "description": "Desired launch timeframe."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional operational requirements or notes."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "withdrawn"],
+          "description": "Lifecycle state of the inquiry (withdrawn is terminal)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "brandName",
+        "cityName",
+        "solutionTier",
+        "launchTimeline",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChefAccountRequest": {
+      "title": "ChefAccountRequest",
+      "description": "Account access request submitted by a chef, tracked for admin review and Gmail notification.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the requesting chef."
+        },
+        "chefName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name of the chef requesting an account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified Gmail/email of the requesting chef (PII)."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional phone number for onboarding follow-up (PII)."
+        },
+        "cuisineConcept": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Kitchen brand or cuisine concept."
+        },
+        "cityName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Target delivery market city."
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "Optional note from the chef about their needs."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "declined"],
+          "description": "Admin review status (approved/declined are terminal for chefs)."
+        },
+        "notificationSent": {
+          "type": "boolean",
+          "description": "Whether a Gmail notification email was dispatched to the admin."
+        },
+        "gmailMessageId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional Gmail API message ID returned when the notification was sent."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the request was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "chefName",
+        "email",
+        "cuisineConcept",
+        "cityName",
+        "status",
+        "notificationSent",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document containing PII (email) and preferences."
+    },
+    "/users/{userId}/savedCities/{cityId}": {
+      "schema": { "$ref": "#/entities/SavedCity" },
+      "description": "User-bookmarked delivery market cities under their parent user profile."
+    },
+    "/users/{userId}/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/KitchenInquiry" },
+      "description": "User-submitted kitchen tour and launch inquiries under their parent user profile."
+    },
+    "/chefRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ChefAccountRequest" },
+      "description": "Chef account access requests readable by the requesting chef or verified admin, triggering Gmail alerts."
+    }
+  }
+}

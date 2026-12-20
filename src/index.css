@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-revolut-dark: #191c1f;
+  --color-revolut-blue: #494fdf;
+  --color-surface-light: #f4f4f4;
+  --color-rui-grey-20: #c9c9cd;
+  --color-rui-teal: #00a87e;
+  --color-rui-pink: #e61e49;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    @apply antialiased;
+  }
+  
+  body {
+    @apply bg-white text-revolut-dark font-sans;
+  }
+}
+
+/* Revolut Billboard Typography */
+.display-mega {
+  font-size: clamp(3rem, 10vw, 8.5rem); /* Responsive 136px scale */
+  font-weight: 500;
+  line-height: 1.0;
+  letter-spacing: -0.02em; /* Mimicking Aeonik Pro -2.72px tracking */
+}
+
+.display-hero {
+  font-size: clamp(2.5rem, 8vw, 5rem); /* scale for 80px */
+  font-weight: 500;
+  line-height: 1.0;
+  letter-spacing: -0.01em;
+}
+
+.section-heading {
+  font-size: clamp(2rem, 5vw, 3rem); /* scale for 48px */
+  font-weight: 500;
+  line-height: 1.21;
+}
+
+.body-standard {
+  @apply text-base leading-normal tracking-[0.24px];
+}
+
+/* Pill Buttons - Revolut Standard */
+.btn-pill-dark {
+  @apply inline-flex items-center justify-center rounded-[9999px] font-medium transition-all duration-200 active:scale-[0.98];
+  @apply bg-revolut-dark text-white px-[32px] py-[14px] hover:opacity-85;
+}
+
+.btn-pill-light {
+  @apply inline-flex items-center justify-center rounded-[9999px] font-medium transition-all duration-200 active:scale-[0.98];
+  @apply bg-surface-light text-black px-[34px] py-[14px] hover:opacity-85;
+}
+
+.btn-pill-outline {
+  @apply inline-flex items-center justify-center rounded-[9999px] font-medium transition-all duration-200 active:scale-[0.98];
+  @apply bg-transparent text-revolut-dark border-2 border-revolut-dark px-[32px] py-[14px] hover:bg-revolut-dark hover:text-white;
+}
+
+.btn-pill-ghost-dark {
+  @apply inline-flex items-center justify-center rounded-[9999px] font-medium transition-all duration-200 active:scale-[0.98];
+  @apply bg-[rgba(244,244,244,0.1)] text-surface-light border-2 border-surface-light px-[32px] py-[14px] hover:bg-surface-light hover:text-black;
+}
+

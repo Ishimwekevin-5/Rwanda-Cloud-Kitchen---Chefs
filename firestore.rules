@@ -1,0 +1,299 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'ishimwekevin199@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCityId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSolutionTier(tier) {
+      return tier is string && tier in ['startup', 'growing', 'enterprise'];
+    }
+
+    function isValidTimeline(timeline) {
+      return timeline is string && timeline in ['asap', '1_3_months', '3_6_months', 'exploring'];
+    }
+
+    function isValidInquiryStatus(status) {
+      return status is string && status in ['submitted', 'withdrawn'];
+    }
+
+    function isValidChefRequestStatus(status) {
+      return status is string && status in ['pending', 'approved', 'declined'];
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 254 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidOptionalPhotoUrl(data) {
+      return !('photoURL' in data) || (
+        data.photoURL is string &&
+        data.photoURL.size() <= 512 &&
+        (data.photoURL.size() == 0 || data.photoURL.matches('^https://.*'))
+      );
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 100 &&
+        isValidEmail(data.email) &&
+        isValidOptionalPhotoUrl(data) &&
+        (!('preferredSolution' in data) || isValidSolutionTier(data.preferredSolution)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedCity(data, userId, cityId) {
+      return isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        isValidCityId(data.cityId) &&
+        data.cityId == cityId &&
+        data.cityName is string &&
+        data.cityName.size() >= 2 &&
+        data.cityName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidKitchenInquiry(data, userId) {
+      return isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.brandName is string &&
+        data.brandName.size() >= 2 &&
+        data.brandName.size() <= 100 &&
+        data.cityName is string &&
+        data.cityName.size() >= 2 &&
+        data.cityName.size() <= 80 &&
+        isValidSolutionTier(data.solutionTier) &&
+        isValidTimeline(data.launchTimeline) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        isValidInquiryStatus(data.status) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChefRequest(data) {
+      return isValidId(data.ownerId) &&
+        data.chefName is string &&
+        data.chefName.size() >= 2 &&
+        data.chefName.size() <= 100 &&
+        isValidEmail(data.email) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        data.cuisineConcept is string &&
+        data.cuisineConcept.size() >= 2 &&
+        data.cuisineConcept.size() <= 100 &&
+        data.cityName is string &&
+        data.cityName.size() >= 2 &&
+        data.cityName.size() <= 80 &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 800)) &&
+        isValidChefRequestStatus(data.status) &&
+        data.notificationSent is bool &&
+        (!('gmailMessageId' in data) || (data.gmailMessageId is string && data.gmailMessageId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- User Profiles (contains PII email - strictly owner-only, no list) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'preferredSolution', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        // Action: Update editable profile preferences
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'preferredSolution', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Saved Cities Subcollection ---
+      match /savedCities/{cityId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidCityId(cityId) &&
+          (resource == null || existing().ownerId == request.auth.uid) &&
+          hasParentUser(userId);
+
+        allow list: if isOwner(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidCityId(cityId) &&
+          incoming().keys().hasAll(['ownerId', 'cityId', 'cityName', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'cityId', 'cityName', 'createdAt']) &&
+          isValidSavedCity(incoming(), userId, cityId) &&
+          incoming().createdAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidCityId(cityId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+
+      // --- Kitchen Inquiries Subcollection ---
+      match /inquiries/{inquiryId} {
+        allow get: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(inquiryId) &&
+          (resource == null || existing().ownerId == request.auth.uid) &&
+          hasParentUser(userId);
+
+        allow list: if isOwner(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(inquiryId) &&
+          incoming().keys().hasAll(['ownerId', 'brandName', 'cityName', 'solutionTier', 'launchTimeline', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'brandName', 'cityName', 'solutionTier', 'launchTimeline', 'notes', 'status', 'createdAt', 'updatedAt']) &&
+          isValidKitchenInquiry(incoming(), userId) &&
+          incoming().status == 'submitted' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(inquiryId) &&
+          isValidKitchenInquiry(incoming(), userId) &&
+          existing().ownerId == request.auth.uid &&
+          existing().status != 'withdrawn' &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (
+            // Action: Edit inquiry details while submitted
+            (incoming().status == 'submitted' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['brandName', 'cityName', 'solutionTier', 'launchTimeline', 'notes', 'updatedAt'])) ||
+            // Action: Withdraw inquiry (terminal state)
+            (incoming().status == 'withdrawn' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+
+        allow delete: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(inquiryId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+    }
+
+    // --- Chef Account Requests (PII protected: owner or verified admin only) ---
+    match /chefRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin() ||
+        (isVerifiedUser() && (resource == null || existing().ownerId == request.auth.uid))
+      );
+
+      allow list: if isAdmin() || (
+        isVerifiedUser() && existing().ownerId == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        incoming().keys().hasAll(['ownerId', 'chefName', 'email', 'cuisineConcept', 'cityName', 'status', 'notificationSent', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'chefName', 'email', 'phone', 'cuisineConcept', 'cityName', 'message', 'status', 'notificationSent', 'gmailMessageId', 'createdAt', 'updatedAt']) &&
+        isValidChefRequest(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'pending' &&
+        incoming().notificationSent == false &&
+        !('gmailMessageId' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidChefRequest(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action (Admin): Review status or mark Gmail notification dispatched
+          (isAdmin() && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['notificationSent', 'gmailMessageId', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notificationSent', 'gmailMessageId', 'updatedAt'])
+          )) ||
+          // Action (Requesting chef): Mark Gmail notification sent after user-confirmed Gmail API send
+          (existing().ownerId == request.auth.uid &&
+            existing().status == 'pending' &&
+            existing().notificationSent == false &&
+            incoming().notificationSent == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['notificationSent', 'gmailMessageId', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(requestId) && (
+        isAdmin() ||
+        (isVerifiedUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+  }
+}
